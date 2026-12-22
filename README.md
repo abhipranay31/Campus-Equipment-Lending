@@ -43,4 +43,4 @@ The last GET should show the new description with the same ID, name, tags and ow
 
 Run `sh mvnw -B clean package && python3 verify.py` with Python 3.9+ and assertions enabled. The executable HTTP checklist starts the packaged application on a free local port, uses a temporary H2 file, stops the application, starts it again and verifies both saved records. It covers all routes, full and partial updates, response fields, case-insensitive exact searches, owner reassignment, empty results and 400/404/409 responses. The workflow in .github/workflows/check.yml runs both commands on push.
 
-Verification status: local static checks completed. Runtime checks pending.
+[GitHub Actions run 1](https://github.com/abhipranay31/Campus-Equipment-Lending/actions/runs/51120147731) passed the Java 21 Maven build and HTTP checklist for all 13 endpoints, including the error cases and a restart with the same H2 file.
