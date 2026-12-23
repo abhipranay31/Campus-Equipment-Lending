@@ -1,10 +1,16 @@
 package edu.sst.campusequipmentlending.dto;
 
 import jakarta.validation.constraints.*;
-import java.util.Set;
+import java.util.List;
 
 public record EquipmentItemCreateRequest(
-        @NotBlank @Size(max = 120) String assetName,
-        @NotBlank @Size(max = 2000) String description,
+        @NotBlank @Size(min = 2, max = 100) String assetName,
+        @NotBlank @Size(min = 5, max = 1000) String description,
         @NotNull @Positive Long ownerId,
-        @NotNull @Size(min = 1, max = 50) Set<@NotBlank @Size(max = 64) String> tags) {}
+        @NotNull @Size(max = 10) List<@NotBlank @Size(max = 40) String> tags) {
+    public EquipmentItemCreateRequest {
+        assetName = RequestText.trim(assetName);
+        description = RequestText.trim(description);
+        tags = RequestText.trimTags(tags);
+    }
+}

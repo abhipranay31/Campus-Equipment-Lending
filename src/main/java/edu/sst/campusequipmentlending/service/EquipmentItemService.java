@@ -5,9 +5,9 @@ import edu.sst.campusequipmentlending.entity.*;
 import edu.sst.campusequipmentlending.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import edu.sst.campusequipmentlending.exception.*;
+import org.springframework.data.domain.Page;
 import java.util.*;
-import static org.springframework.http.HttpStatus.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -30,8 +30,8 @@ public class EquipmentItemService {
         return save(entity);
     }
 
-    public List<EquipmentItemResponse> findAll() {
-        return repository.findAll().stream().map(this::response).toList();
+    public EquipmentItemPageResponse findAll(int page, int size) {
+        return response(repository.findAll(Paging.of(page, size)));
     }
 
     public EquipmentItemResponse findById(Long id) {
@@ -58,22 +58,23 @@ public class EquipmentItemService {
         return save(entity);
     }
 
-    public List<EquipmentItemResponse> searchByTag(String tag) {
-        if (tag.isBlank()) throw new ResponseStatusException(BAD_REQUEST);
-        return repository.findDistinctByTag(tag.strip()).stream().map(this::response).toList();
+    public EquipmentItemPageResponse searchByTag(String tag, int page, int size) {
+        return response(repository.findDistinctByTag(Paging.tag(tag), Paging.of(page, size)));
     }
 
-    public List<EquipmentItemResponse> findByOwnerId(Long ownerId) {
+    public EquipmentItemPageResponse findByOwnerId(Long ownerId, int page, int size) {
         requireOwner(ownerId);
-        return repository.findByOwner_Id(ownerId).stream().map(this::response).toList();
+        return response(repository.findByOwner_Id(ownerId, Paging.of(page, size)));
     }
 
     private EquipmentItem require(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        return repository.findById(id).orElseThrow(() ->
+                new EquipmentItemNotFoundException("EquipmentItem " + id + " not found"));
     }
 
     private LendingDeskProfile requireOwner(Long id) {
-        return owners.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        return owners.findById(id).orElseThrow(() ->
+                new LendingDeskProfileNotFoundException("LendingDeskProfile " + id + " not found"));
     }
 
     private EquipmentItemResponse save(EquipmentItem entity) {
@@ -83,5 +84,12 @@ public class EquipmentItemService {
     private EquipmentItemResponse response(EquipmentItem entity) {
         return new EquipmentItemResponse(entity.getId(), entity.getAssetName(),
                 entity.getDescription(), entity.getOwner().getId(), new TreeSet<>(entity.getTags()));
+    }
+
+    private EquipmentItemPageResponse response(Page<EquipmentItem> result) {
+        return new EquipmentItemPageResponse(result.map(this::response).getContent(),
+                result.getNumber(), result.getSize(), result.getTotalElements(),
+                result.getTotalPages(), result.getTotalElements() == 0 || result.isFirst(),
+                result.isLast());
     }
 }

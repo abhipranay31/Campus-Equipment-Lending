@@ -1,10 +1,17 @@
 package edu.sst.campusequipmentlending.dto;
 
 import jakarta.validation.constraints.*;
-import java.util.Set;
+import java.util.List;
 
 public record LendingDeskProfileCreateRequest(
-        @NotBlank @Size(max = 120) String deskName,
-        @NotBlank @Size(max = 2000) String equipmentSummary,
-        @NotBlank @Email @Size(min = 3, max = 254) String email,
-        @NotNull @Size(min = 1, max = 50) Set<@NotBlank @Size(max = 64) String> tags) {}
+        @NotBlank @Size(min = 2, max = 100) String deskName,
+        @NotBlank @Size(min = 5, max = 1000) String equipmentSummary,
+        @NotBlank @Email @Size(min = 1, max = 254) String email,
+        @NotNull @Size(max = 10) List<@NotBlank @Size(max = 40) String> tags) {
+    public LendingDeskProfileCreateRequest {
+        deskName = RequestText.trim(deskName);
+        equipmentSummary = RequestText.trim(equipmentSummary);
+        email = RequestText.trim(email);
+        tags = RequestText.trimTags(tags);
+    }
+}

@@ -5,10 +5,10 @@ import edu.sst.campusequipmentlending.entity.*;
 import edu.sst.campusequipmentlending.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
+import edu.sst.campusequipmentlending.exception.*;
+import org.springframework.data.domain.Page;
 import org.springframework.dao.DataIntegrityViolationException;
 import java.util.*;
-import static org.springframework.http.HttpStatus.*;
 
 @Service
 @Transactional(readOnly = true)
@@ -29,8 +29,8 @@ public class LendingDeskProfileService {
         return save(entity);
     }
 
-    public List<LendingDeskProfileResponse> findAll() {
-        return repository.findAll().stream().map(this::response).toList();
+    public LendingDeskProfilePageResponse findAll(int page, int size) {
+        return response(repository.findAll(Paging.of(page, size)));
     }
 
     public LendingDeskProfileResponse findById(Long id) {
@@ -57,20 +57,20 @@ public class LendingDeskProfileService {
         return save(entity);
     }
 
-    public List<LendingDeskProfileResponse> searchByTag(String tag) {
-        if (tag.isBlank()) throw new ResponseStatusException(BAD_REQUEST);
-        return repository.findDistinctByTag(tag.strip()).stream().map(this::response).toList();
+    public LendingDeskProfilePageResponse searchByTag(String tag, int page, int size) {
+        return response(repository.findDistinctByTag(Paging.tag(tag), Paging.of(page, size)));
     }
 
     private LendingDeskProfile require(Long id) {
-        return repository.findById(id).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        return repository.findById(id).orElseThrow(() ->
+                new LendingDeskProfileNotFoundException("LendingDeskProfile " + id + " not found"));
     }
 
     private void setEmail(LendingDeskProfile entity, String input) {
         String email = input.strip().toLowerCase(Locale.ROOT);
         repository.findByEmailIgnoreCase(email)
                 .filter(other -> !other.getId().equals(entity.getId()))
-                .ifPresent(other -> { throw new ResponseStatusException(CONFLICT); });
+                .ifPresent(other -> { throw new DuplicateLendingDeskProfileEmailException("Contact email already registered"); });
         entity.setEmail(email);
     }
 
@@ -81,12 +81,19 @@ public class LendingDeskProfileService {
             return response(saved);
         } catch (DataIntegrityViolationException ex) {
             // Concurrent requests can both pass the initial email lookup.
-            throw new ResponseStatusException(CONFLICT, "Email already registered", ex);
+            throw new DuplicateLendingDeskProfileEmailException("Contact email already registered");
         }
     }
 
     private LendingDeskProfileResponse response(LendingDeskProfile entity) {
         return new LendingDeskProfileResponse(entity.getId(), entity.getDeskName(),
                 entity.getEquipmentSummary(), entity.getEmail(), new TreeSet<>(entity.getTags()));
+    }
+
+    private LendingDeskProfilePageResponse response(Page<LendingDeskProfile> result) {
+        return new LendingDeskProfilePageResponse(result.map(this::response).getContent(),
+                result.getNumber(), result.getSize(), result.getTotalElements(),
+                result.getTotalPages(), result.getTotalElements() == 0 || result.isFirst(),
+                result.isLast());
     }
 }
